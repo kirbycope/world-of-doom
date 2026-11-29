@@ -58,6 +58,24 @@ UIParent = newObject()
 UISpecialFrames = {}
 SlashCmdList = {}
 tinsert = table.insert
+-- Lua 5.1's math.random is the C library's rand(), which gives a different sequence for the same
+-- seed on Windows, macOS and Linux, so a seeded test passed on one and failed on another. This
+-- Park-Miller generator keeps math.random's interface and draws the same numbers everywhere
+-- (16807 * (2^31 - 1) stays below 2^53, so the arithmetic is exact in a double).
+do
+    local state = 1
+    function math.randomseed(s)
+        s = math.floor(tonumber(s) or 0) % 2147483647
+        state = s == 0 and 1 or s
+    end
+    function math.random(m, n)
+        state = (state * 16807) % 2147483647
+        local r = (state - 1) / 2147483646
+        if m == nil then return r end
+        if n == nil then m, n = 1, m end
+        return m + math.floor(r * (n - m + 1))
+    end
+end
 random = math.random
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function PlaySoundFile() end
