@@ -1,0 +1,11 @@
+# The addon lives in AddOns/wodoom, two folders below the repository root, so the packager is told
+# to package the root as wodoom and lift that folder's files up into it. The zip then holds a single
+# wodoom/ folder with the toc at its top, and README and LICENSE beside it.
+package-as: wodoom
+
+move-folders:
+  wodoom/AddOns/wodoom: wodoom
+
+ignore:
+  - tools
+  - "*.lnk"

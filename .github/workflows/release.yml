@@ -1,48 +1,71 @@
-name: Release WoDoom
+# Cuts a release when a pull request is merged into main (or by hand from the Actions tab):
+# tags the next version, then BigWigs' packager builds wodoom.zip, publishes the GitHub release and
+# uploads it to CurseForge (project 1730713, from wodoom.toc) with the CF_API_TOKEN secret.
+name: Release
 
-# Push a tag like wodoom-v1.0.0 to publish. A tag containing "alpha" or "beta" is published as that release type.
-# Setup: add the CF_API_TOKEN secret (CurseForge API token) and the CURSEFORGE_PROJECT_ID variable
-# (or put `## X-Curse-Project-ID: <id>` in wodoom.toc). The generated tex/, flat/, spr/, snd/, music/ and data_*.lua
-# files must be committed, because CI has no WAD to build them from.
 on:
-  push:
-    tags:
-      - "wodoom-v*"
-  workflow_dispatch: # manual run: builds the zip without uploading
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     env:
       CF_API_KEY: ${{ secrets.CF_API_TOKEN }}
       GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the packager reads history for the changelog and version
+          ref: main
+          fetch-depth: 0
 
-      # The packager needs the addon folder to be a git checkout, and here it is a subfolder of one.
-      # Give it a throwaway repository with the pushed tag so the version still comes from the tag.
-      - name: Make the addon folder a checkout
-        working-directory: AddOns/wodoom
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Run the tests
         run: |
-          git init -q
-          git -c user.name=ci -c user.email=ci@example.invalid add -A
-          git -c user.name=ci -c user.email=ci@example.invalid commit -qm "$(git -C ../.. log -1 --format=%s)"
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then git tag "${GITHUB_REF_NAME}"; fi
+          pip install lupa pillow
+          python tools/test_logic.py
+
+      - name: Tag the next version
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          # The first release was tagged wodoom-v1.0.0; later ones are plain v*, counting on from it.
+          last=$(git tag --list 'v*' 'wodoom-v*' | sed 's/^wodoom-//' | sort -V | tail -n1)
+          if [ -z "$last" ]; then
+            next=v1.0.0
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            case "$BUMP" in
+              major) next="v$((major + 1)).0.0" ;;
+              minor) next="v${major}.$((minor + 1)).0" ;;
+              *)     next="v${major}.${minor}.$((patch + 1))" ;;
+            esac
+          fi
+          echo "Releasing $next (previous: ${last:-none})"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Annotated: the packager reads the tag for the version and the changelog.
+          git tag -a "$next" -m "WoDoom $next"
+          git push origin "$next"
 
       - name: Package and publish
         uses: BigWigsMods/packager@v2
-        with:
-          args: -t AddOns/wodoom ${{ github.event_name == 'workflow_dispatch' && '-d' || '' }} ${{ vars.CURSEFORGE_PROJECT_ID && format('-p {0}', vars.CURSEFORGE_PROJECT_ID) || '' }}
-
-      - name: Keep the zip from manual runs
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: wodoom-package
-          path: AddOns/wodoom/.release/*.zip
-          include-hidden-files: true

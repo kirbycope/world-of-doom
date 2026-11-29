@@ -13,7 +13,9 @@ WoW addons can't run native code or draw pixels, so WoDoom lets the game's textu
 
 ## Install
 
-Copy or link the `AddOns\wodoom` folder (the one containing `wodoom.toc`) into `World of Warcraft\_retail_\Interface\AddOns\`, so the path ends in `AddOns\wodoom`, then `/reload` and type `/wodoom`. Don't copy `tools\`: it is not part of the addon.
+Download `wodoom-<version>.zip` from the [latest release](https://github.com/kirbycope/world-of-doom/releases/latest) (or from [CurseForge](https://www.curseforge.com/projects/1730713)) and unzip it into `World of Warcraft\_retail_\Interface\AddOns\`, so the toc ends up at `AddOns\wodoom\wodoom.toc`, then `/reload` and type `/wodoom`.
+
+From a clone, copy or link the `AddOns\wodoom` folder (the one containing `wodoom.toc`) into `World of Warcraft\_retail_\Interface\AddOns\`, so the path ends in `AddOns\wodoom`, then `/reload` and type `/wodoom`. Don't copy `tools\`: it is not part of the addon.
 
 The `## Interface` number in `wodoom.toc` is a guess for the current client. If the addon shows as out of date, update it or enable "Load out of date AddOns".
 
@@ -87,9 +89,11 @@ Sounds need `ffmpeg` (on PATH, in the WinGet install location, or `--ffmpeg <pat
 Needs `pip install lupa pillow`. Run these from the repository root:
 
 ```powershell
-python wodoom\tools\test_logic.py
-python wodoom\tools\harness.py 1056 -3616 90 out.png W:60,E:20
+python tools\test_logic.py
+python tools\harness.py 1056 -3616 90 out.png W:60,E:20
 ```
+
+CI runs `test_logic.py` on every push and pull request (`.github/workflows/tests.yml`).
 
 - `test_logic.py` runs the gameplay checks (combat, weapon timing, lighting, menus, sounds, doors, triggers, lifts, movement) against a stubbed WoW API.
 - `harness.py <x> <y> <angle> <png> [sequence]` renders one frame to a PNG. The sequence is a list like `W:60` (hold a key for N tics), `USE`, `FIRE` or a plain tic count. Set `WODOOM_COLS=320` to render in hi-res, or `WODOOM_PRESET=dos` (or `hi`, `fast`) to use a preset.
@@ -107,7 +111,13 @@ python wodoom\tools\harness.py 1056 -3616 90 out.png W:60,E:20
 
 ## Releasing
 
-`.github/workflows/release.yml` packages `AddOns/wodoom` with the BigWigs packager and uploads it to CurseForge and a GitHub release when you push a tag such as `wodoom-v1.0.0` (use `-beta` or `-alpha` in the tag for pre-releases). Set the `CF_API_TOKEN` secret in the repository settings first; the CurseForge project ID (1730713) is in `wodoom.toc`. The generated assets (`tex/`, `flat/`, `spr/`, `snd/`, `music/`, `data_*.lua`) must be committed, since CI can't build them. Running the workflow by hand builds the zip as an artifact without uploading. Check the licensing note below before publishing.
+`.github/workflows/release.yml` cuts a release whenever a pull request is merged into `main`, or by hand from the Actions tab (Release, Run workflow, with a patch, minor or major bump). It runs the tests, tags the next `v*` version (counting on from the first release, `wodoom-v1.0.0`) and runs [BigWigs' packager](https://github.com/BigWigsMods/packager), which writes the version into the toc in place of `@project-version@`, zips the addon, publishes a GitHub release with a changelog built from the commits, and uploads the same zip to CurseForge.
+
+The addon sits two folders down, in `AddOns/wodoom/`, so `.pkgmeta` packages the repository as `wodoom` and moves that folder's files up to the top of it. The zip holds one `wodoom/` folder with the toc, the Lua, the generated assets, README and LICENSE, and leaves out `tools/` and the `.lnk` shortcut.
+
+The CurseForge upload uses the project ID in `wodoom.toc` (`## X-Curse-Project-ID: 1730713`) and a CurseForge API token in the repository secret `CF_API_TOKEN` (`gh secret set CF_API_TOKEN -R kirbycope/world-of-doom`). Without the token the release still goes to GitHub and the CurseForge step is skipped.
+
+The generated assets (`tex/`, `flat/`, `spr/`, `snd/`, `music/`, `data_*.lua`) must be committed, since CI has no WAD to build them from. Check the licensing note below before publishing.
 
 ## Credits and licensing
 
