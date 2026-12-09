@@ -59,8 +59,9 @@ EXTRA_LUMPS = (
     + ["TITLEPIC", "M_NEWG", "M_SKILL", "M_JKILL", "M_ROUGH", "M_HURT", "M_ULTRA", "M_NMARE",
        "M_SKULL1", "M_SKULL2", "M_PAUSE", "M_DOOM", "M_NGAME", "M_OPTION", "M_LOADG", "M_SAVEG", "M_RDTHIS",
        "M_QUITG", "M_EPISOD", "M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4", "M_OPTTTL", "M_ENDGAM", "M_MESSG",
-       "M_DETAIL", "M_SCRNSZ", "M_MSENS", "M_SVOL", "M_MSGON", "M_MSGOFF", "M_GDHIGH", "M_GDLOW", "M_THERML", "M_THERMM",
+       "M_DETAIL", "M_SCRNSZ", "M_MSENS", "M_SVOL", "M_SFXVOL", "M_MUSVOL", "M_MSGON", "M_MSGOFF", "M_GDHIGH", "M_GDLOW", "M_THERML", "M_THERMM",
        "M_THERMR", "M_THERMO", "HELP1"]
+    + ["BRDR_T", "BRDR_B", "BRDR_L", "BRDR_R", "BRDR_TL", "BRDR_TR", "BRDR_BL", "BRDR_BR"]
     + ["STCFN%03d" % i for i in range(33, 96)]
     + ["WIMAP0", "WIF", "WILV00", "WIOSTK", "WIOSTI", "WISCRT2", "WITIME", "WIPAR", "WIPCNT", "WICOLON"]
     + ["WINUM%d" % i for i in range(10)]

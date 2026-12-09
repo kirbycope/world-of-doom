@@ -45,6 +45,14 @@ function Methods:Hide() self.shown = false end
 function Methods:SetShown(s) self.shown = s end
 function Methods:IsShown() return self.shown end
 function Methods:SetScript(name, fn) self.scripts[name] = fn end
+function Methods:GetScript(name) return self.scripts[name] end
+__frames = {}
+function Methods:RegisterEvent(event) self.events = self.events or {}; self.events[event] = true end
+function __fire(event, ...)
+    for _, f in ipairs(__frames) do
+        if f.events and f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
 function Methods:CreateTexture(name, layer, template, sub)
     local t = newObject()
     t.layer, t.sub, t.order = layer or "ARTWORK", sub or 0, #textures + 1
@@ -53,7 +61,11 @@ function Methods:CreateTexture(name, layer, template, sub)
 end
 function Methods:CreateFontString() return newObject() end
 
-function CreateFrame() return newObject() end
+function CreateFrame()
+    local f = newObject()
+    __frames[#__frames + 1] = f
+    return f
+end
 UIParent = newObject()
 UISpecialFrames = {}
 SlashCmdList = {}
@@ -168,28 +180,32 @@ def rasterize(textures, width=640, height=480):
     return canvas
 
 
-def main():
-    x, y, angle, out = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), sys.argv[4]
-    seq = sys.argv[5] if len(sys.argv) > 5 else "0"
+def addon_files():
+    """The Lua files the toc loads, in its order, so the tests load exactly what WoW loads."""
+    toc = (ADDON_DIR / "wodoom.toc").read_text(encoding="utf-8-sig")
+    return [line.strip() for line in toc.splitlines() if line.strip().endswith(".lua") and not line.startswith("#")]
+
+
+def load_addon(saved=None):
+    """A fresh Lua state with the stub API and the addon loaded; returns (lua, ns).
+
+    `saved` is Lua source for the SavedVariables table (for example "WoDoomDB = { music = false }"),
+    applied the way WoW does: after the files load, then ADDON_LOADED fires."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(STUB)
     lua.execute("ns = {}")
     ns = lua.eval("ns")
     run = lua.eval("function(path, ns) local f = assert(loadfile(path)); f('wodoom', ns) end")
-    for name in ("data_level.lua", "data_assets.lua", "wodoom.lua"):
+    for name in addon_files():
         run(str(ADDON_DIR / name), ns)
-    state = ns["state"]
-    state["P"]["x"], state["P"]["y"] = x, y
-    ns["setAngle"](angle * 3.14159265358979 / 180)
-    columns = os.environ.get("WODOOM_COLS")
-    if columns is not None:
-        if columns not in ("160", "320"):
-            raise ValueError("WODOOM_COLS must be 160 or 320")
-        ns["setColumns"](int(columns))
-    preset = os.environ.get("WODOOM_PRESET")
-    if preset:
-        lua.eval('SlashCmdList["WODOOM"]')(preset)
-    keys = state["keys"]
+    if saved:
+        lua.execute(saved)
+    lua.execute("__fire('ADDON_LOADED', 'wodoom')")
+    return lua, ns
+
+
+def play_sequence(ns, seq):
+    keys = ns["state"]["keys"]
     for part in seq.split(","):
         if part in ("USE", "FIRE"):
             ns["useLine" if part == "USE" else "fire"]()
@@ -202,6 +218,33 @@ def main():
         else:
             for _ in range(int(part)):
                 ns["update"](1 / 30)
+
+
+def render_frame(lua, ns):
+    """Draws the current screen (the game, or a menu over the title or the paused game) and rasterizes it."""
+    if ns["ui"]["screen"] == "game":
+        ns["render"]()
+    else:
+        ns["ui"]["draw"]()
+    return rasterize(lua.eval("__tex"))
+
+
+def main():
+    x, y, angle, out = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), sys.argv[4]
+    seq = sys.argv[5] if len(sys.argv) > 5 else "0"
+    lua, ns = load_addon()
+    state = ns["state"]
+    state["P"]["x"], state["P"]["y"] = x, y
+    ns["setAngle"](angle * 3.14159265358979 / 180)
+    columns = os.environ.get("WODOOM_COLS")
+    if columns is not None:
+        if columns not in ("160", "320"):
+            raise ValueError("WODOOM_COLS must be 160 or 320")
+        ns["setColumns"](int(columns))
+    preset = os.environ.get("WODOOM_PRESET")
+    if preset:
+        lua.eval('SlashCmdList["WODOOM"]')(preset)
+    play_sequence(ns, seq)
     print("player at %.0f,%.0f" % (state["P"]["x"], state["P"]["y"]))
     ns["render"]()
     textures = lua.eval("__tex")

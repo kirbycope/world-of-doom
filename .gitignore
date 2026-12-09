@@ -1,4 +1,7 @@
-/watchdog/
+watchdog/
+.watchdog/
 /.release/
 .DS_Store
 __pycache__/
+*.lnk
+tools/golden/out/
