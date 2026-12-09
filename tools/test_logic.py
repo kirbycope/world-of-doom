@@ -6,17 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harness  # noqa: E402
-from lupa import lua51  # noqa: E402
 
 
-def new_game(seed=1):
-    lua = lua51.LuaRuntime(unpack_returned_tuples=True)
-    lua.execute(harness.STUB)
-    lua.execute("ns = {}")
-    ns = lua.eval("ns")
-    run = lua.eval("function(path, ns) local f = assert(loadfile(path)); f('wodoom', ns) end")
-    for name in ("data_level.lua", "data_assets.lua", "wodoom.lua"):
-        run(str(harness.ADDON_DIR / name), ns)
+def new_game(seed=1, saved=None):
+    lua, ns = harness.load_addon(saved)
     lua.execute("math.randomseed(%d)" % seed)
     return lua, ns
 
@@ -940,6 +933,115 @@ def test_player_damage_switching_messages_and_face():
     assert ui["face"]().startswith("STFST1"), "the face did not return to normal"
 
 
+def saved(lua):
+    """The WoDoomDB table as WoW would write it back, as Lua source for the next session."""
+    db = lua.eval("WoDoomDB")
+    if db is None:
+        return None
+    def value(v):
+        return ("true" if v else "false") if isinstance(v, bool) else (repr(v) if isinstance(v, (int, float)) else '"%s"' % v)
+    return "WoDoomDB = { %s }" % ", ".join("%s = %s" % (k, value(db[k])) for k in db)
+
+
+def test_saved_settings_and_options_sliders():
+    # A first session: nothing saved yet, so everything starts on its default.
+    lua, ns = new_game(41)
+    R, G, Snd, ui = ns["R"], ns["G"], ns["Snd"], ns["ui"]
+    assert ns["getColumns"]() == 160 and R["getViewSize"]() == 10 and G["mouse"] == 5, "defaults were not applied"
+    assert Snd["enabled"] and Snd["musicOn"] and ui["showMessages"], "sound, music or messages did not default on"
+
+    # The options menu's sliders and toggles act at once and are saved as they change.
+    view = ns["view"]
+    keydown = view["scripts"]["OnKeyDown"]
+    for key in ("SPACE", "DOWN", "ENTER"):
+        keydown(view, key)
+    assert ui["screen"] == "options"
+    keydown(view, "DOWN")
+    keydown(view, "ENTER")
+    assert lua.eval("WoDoomDB.messages") is False, "turning messages off was not saved"
+    keydown(view, "DOWN")
+    keydown(view, "ENTER")
+    assert ns["getColumns"]() == 320 and lua.eval("WoDoomDB.preset") == "hi", "high detail was not saved"
+    keydown(view, "DOWN")
+    keydown(view, "RIGHT")
+    assert R["getViewSize"]() == 11 and lua.eval("WoDoomDB.screenSize") == 11, "Right did not grow the screen"
+    keydown(view, "RIGHT")
+    assert R["getViewSize"]() == 11, "the screen size went past 11"
+    for _ in range(3):
+        keydown(view, "LEFT")
+    assert R["getViewSize"]() == 8 and lua.eval("WoDoomDB.screenSize") == 8, "Left did not shrink the screen"
+    keydown(view, "ENTER")
+    assert R["getViewSize"]() == 9, "Enter did not raise the screen size slider, as in Doom"
+    for _ in range(10):
+        keydown(view, "LEFT")
+    assert R["getViewSize"]() == 3, "the screen size went below 3"
+    keydown(view, "DOWN")
+    keydown(view, "LEFT")
+    keydown(view, "LEFT")
+    assert G["mouse"] == 3 and lua.eval("WoDoomDB.mouse") == 3, "the mouse sensitivity slider did not move or save"
+
+    # Sound Volume opens Doom's sound menu, whose sliders move WoW's SFX and music volume settings.
+    lua.execute("__cvars = { Sound_SFXVolume = '1.0', Sound_MusicVolume = '0.4' }"
+                "; function GetCVar(k) return __cvars[k] end; function SetCVar(k, v) __cvars[k] = tostring(v) end")
+    keydown(view, "DOWN")
+    keydown(view, "ENTER")
+    assert ui["screen"] == "sound", "Sound Volume did not open the sound menu"
+    keydown(view, "LEFT")
+    assert abs(float(lua.eval("__cvars.Sound_SFXVolume")) - 14 / 15) < 1e-6, "Left did not lower the SFX volume"
+    keydown(view, "DOWN")
+    keydown(view, "RIGHT")
+    assert abs(float(lua.eval("__cvars.Sound_MusicVolume")) - 7 / 15) < 1e-6, "Right did not raise the music volume"
+    keydown(view, "ESCAPE")
+    assert ui["screen"] == "options", "Escape did not go back from the sound menu"
+
+    # The slash command saves what it changes too.
+    slash = lua.eval('SlashCmdList["WODOOM"]')
+    slash("music off")
+    slash("sound off")
+    slash("lo")
+    assert lua.eval("WoDoomDB.music") is False and lua.eval("WoDoomDB.sound") is False, "sound settings were not saved"
+    assert lua.eval("WoDoomDB.preset") == "fast", "the lo preset was not saved as fast"
+    slash("dos")
+
+    # The next session starts from what was saved.
+    lua2, ns2 = new_game(42, saved(lua))
+    assert ns2["getColumns"]() == 320 and ns2["Light"]["chunk"] == 16, "the dos preset was not restored"
+    assert ns2["R"]["getViewSize"]() == 3 and ns2["G"]["mouse"] == 3, "the screen size or mouse sensitivity was lost"
+    assert not ns2["Snd"]["enabled"] and not ns2["Snd"]["musicOn"] and not ns2["ui"]["showMessages"], \
+        "sound, music or messages were not restored"
+
+    # Values that do not fit a setting fall back to its default rather than breaking the addon.
+    lua3, ns3 = new_game(43, 'WoDoomDB = { preset = "ultra", screenSize = 42, mouse = "x", sound = "yes" }')
+    assert ns3["getColumns"]() == 160 and ns3["R"]["getViewSize"]() == 10, "a bad preset or size was applied"
+    assert ns3["G"]["mouse"] == 5 and ns3["Snd"]["enabled"] is True, "a bad mouse or sound value was applied"
+
+
+def test_mouse_turning():
+    lua, ns = new_game(44)
+    ns["ui"]["start"](3)
+    player, game = ns["state"]["P"], ns["Game"]
+    park_monsters(ns)
+    set_player(ns, 1056, -3616, math.pi / 2)
+    unit = 2 * math.pi / 65536
+    game["mouseMove"](10)
+    step(ns, 1)
+    # Doom: angleturn -= mousex * 8, mousex scaled by (sensitivity + 5) / 10; 8 units per frame pixel here.
+    assert abs(player["ang"] - (math.pi / 2 - 10 * 8 * 8 * unit)) < 1e-9, "moving right did not turn right"
+    game["mouseMove"](-10)
+    step(ns, 1)
+    assert abs(player["ang"] - math.pi / 2) < 1e-9, "moving left did not turn back"
+    ns["G"]["mouse"] = 9
+    game["mouseMove"](10)
+    step(ns, 1)
+    assert abs(player["ang"] - (math.pi / 2 - 10 * 8 * 1.4 * 8 * unit)) < 1e-9, "sensitivity did not scale the turn"
+    set_player(ns, 1056, -3616, math.pi / 2)
+    ns["ui"]["paused"] = True
+    game["mouseMove"](50)
+    ns["ui"]["paused"] = False
+    step(ns, 1)
+    assert abs(player["ang"] - math.pi / 2) < 1e-9, "mouse motion while paused turned the player"
+
+
 def test_barrels_explode_and_chain():
     _lua, ns = new_game(21)
     park_monsters(ns)
@@ -992,4 +1094,6 @@ if __name__ == "__main__":
     test_palette_hud_font_death_and_pause()
     test_doom_sounds()
     test_masked_fence()
-    print("OK: light model, sounds, palette flashes, HU font, death and pause, combat, drops, damage and weapon switching, barrels, menus and skills, tic doors, W1/WR floor triggers, lifts, sector lights, pickups, secrets, exit stats, movement, and monster blocking")
+    test_saved_settings_and_options_sliders()
+    test_mouse_turning()
+    print("OK: light model, sounds, palette flashes, HU font, death and pause, combat, drops, damage and weapon switching, barrels, menus and skills, tic doors, W1/WR floor triggers, lifts, sector lights, pickups, secrets, exit stats, movement, monster blocking, saved settings, option sliders and mouse turning")

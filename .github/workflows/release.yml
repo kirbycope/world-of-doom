@@ -43,6 +43,7 @@ jobs:
         run: |
           pip install lupa pillow
           python tools/test_logic.py
+          python tools/test_render.py
 
       - name: Tag the next version
         env:
