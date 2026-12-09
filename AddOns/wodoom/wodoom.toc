@@ -1,4 +1,4 @@
-## Interface: 120107, 120105
+## Interface: 120107, 120105, 16001
 ## Title: WoDoom
 ## Notes: DOOM E1M1 with real WAD textures and sprites, drawn as textured column strips. Type /wodoom.
 ## Version: @project-version@

@@ -17,7 +17,7 @@ Download `wodoom-<version>.zip` from the [latest release](https://github.com/kir
 
 From a clone, copy or link the `AddOns\wodoom` folder (the one containing `wodoom.toc`) into `World of Warcraft\_retail_\Interface\AddOns\`, so the path ends in `AddOns\wodoom`, then `/reload` and type `/wodoom`. Don't copy `tools\`: it is not part of the addon.
 
-`wodoom.toc` lists interface 120107 (patch 12.1.7) and 120105 (12.1.5). If the addon shows as out of date after a patch, check the client's number with `/dump select(4, GetBuildInfo())` and add it to the `## Interface` line, or enable "Load out of date AddOns".
+`wodoom.toc` lists interface 120107 (Retail 12.1.7), 120105 (12.1.5) and 16001 (WoW Forever), so the same zip works in both clients; for Forever, unzip it into `World of Warcraft\_forever_\Interface\AddOns\` instead. If the addon shows as out of date after a patch, check the client's number with `/dump select(4, GetBuildInfo())` and add it to the `## Interface` line, or enable "Load out of date AddOns".
 
 ## Commands
 
