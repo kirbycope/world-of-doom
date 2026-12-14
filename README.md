@@ -124,7 +124,7 @@ CI runs both tests on every push and pull request (`.github/workflows/tests.yml`
 | `AddOns/wodoom/data_level.lua`, `data_assets.lua` | Generated level and asset tables. |
 | `AddOns/wodoom/tex/`, `flat/`, `spr/` | Generated wall textures, floor and ceiling flats, and sprites (`.tga`). |
 | `AddOns/wodoom/snd/`, `music/` | Generated sound effects (with volume and side variants) and music (`.ogg`). |
-| `AddOns/wodoom/minimap.lua` | The minimap button and its checkbox in Options, AddOns (the client's Settings API). Crosstalk and Flight Deck carry the same code. |
+| `AddOns/wodoom/minimap.lua` | The minimap button and its checkbox in Options, AddOns (the client's Settings API). ReverseKek, Flight Deck and IWIN carry the same code. |
 | `AddOns/wodoom/media/` | `icon.tga` for the AddOns list and `minimap.tga` for the minimap button, drawn by `tools/make_icon.py` from the CurseForge avatar `tools/samus-helmet.svg`. |
 | `tools/` | Converter, offline harness and tests. Its `work/` folder (the WAD, soundfont and FluidSynth, about 48 MB) is git-ignored. |
 | `tools/golden/` | The render test's reference frames. |
