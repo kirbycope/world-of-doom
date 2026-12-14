@@ -91,6 +91,31 @@ end
 random = math.random
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function PlaySoundFile() end
+-- A 140 pixel minimap centred at (1000, 700), the tooltip, and the parts of the Settings API the
+-- minimap button's options page uses, recorded in __settings.
+function Methods:GetWidth() return self.w end
+function Methods:GetHeight() return self.h end
+Minimap = newObject()
+Minimap.w, Minimap.h = 140, 140
+function Minimap:GetCenter() return 1000, 700 end
+function Minimap:GetEffectiveScale() return 1 end
+GameTooltip = newObject()
+__cursor = { 1000, 700 }
+function GetCursorPosition() return __cursor[1], __cursor[2] end
+__settings = { categories = {}, checkboxes = {} }
+Settings = {
+    VarType = { Boolean = "boolean", String = "string", Number = "number" },
+    RegisterVerticalLayoutCategory = function(name)
+        return { name = name, GetID = function() return name end }, {}
+    end,
+    RegisterProxySetting = function(cat, variable, varType, name, default, get, set)
+        return { variable = variable, name = name, default = default,
+            GetValue = function() return get() end, SetValue = function(_, v) set(v) end }
+    end,
+    CreateCheckbox = function(cat, setting) table.insert(__settings.checkboxes, setting) end,
+    RegisterAddOnCategory = function(cat) table.insert(__settings.categories, cat) end,
+    OpenToCategory = function(id) __settings.opened = id end,
+}
 function PlayMusic(path) __music = path end
 function StopMusic() __music = nil end
 """

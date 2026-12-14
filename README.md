@@ -30,6 +30,11 @@ From a clone, copy or link the `AddOns\wodoom` folder (the one containing `wodoo
 | `/wodoom sound on` / `off` | Doom sound effects. |
 | `/wodoom music on` / `off` | Doom music. |
 
+The minimap button is off until you turn it on: Options, AddOns, WoDoom, **Show minimap
+button**. Left-click opens or closes the game, right-click opens that options page, and dragging moves it round
+the edge of the map. The setting and the button's position are saved in `WoDoomDB`.
+Its icon, like the one in the AddOns list, is the CurseForge avatar.
+
 The preset, sound, music, messages, screen size and mouse sensitivity are saved in `WoDoomDB` (the addon's saved variables) as soon as they change, and restored at the next login.
 
 Lighting follows Doom: each sector's light level and the distance pick one of the 32 `COLORMAP` brightness levels (converted from the WAD), horizontal and vertical walls get the +/-1 contrast step, and gunfire adds extra light. If a preset ever needs more visible textures than it allows (5,000, or 10,000 for `dos`), it falls back to 160 columns and prints a chat message.
@@ -101,7 +106,7 @@ python tools\harness.py 1056 -3616 90 out.png W:60,E:20
 
 CI runs both tests on every push and pull request (`.github/workflows/tests.yml`), and the release workflow runs them before it tags.
 
-- `test_logic.py` runs the gameplay checks (combat, weapon timing, lighting, menus, sounds, doors, triggers, lifts, movement, saved settings, the option sliders and mouse turning) against a stubbed WoW API. The harness loads the Lua files the toc lists, in its order, then fires `ADDON_LOADED`.
+- `test_logic.py` runs the gameplay checks (combat, weapon timing, lighting, menus, sounds, doors, triggers, lifts, movement, saved settings, the option sliders, mouse turning, the AddOns list icon and the minimap button with its options checkbox) against a stubbed WoW API. The harness loads the Lua files the toc lists, in its order, then fires `ADDON_LOADED`.
 - `test_render.py` draws a set of scenes (the start room in each preset, the barrel room's fence, the ledge zombiemen, screen sizes 8 and 11, the title, main, options and sound menus) and compares each with its PNG in `tools/golden/`. A frame passes when at most 0.5% of its pixels differ, which absorbs last-bit floating point differences between operating systems; a failure writes the frame and a diff image to `tools/golden/out/` (CI uploads them as the `render-diffs` artifact). After an intended change, `python tools\test_render.py --update <scene>` rewrites that golden; look at it before committing it.
 - `harness.py <x> <y> <angle> <png> [sequence]` renders one frame to a PNG. The sequence is a list like `W:60` (hold a key for N tics), `USE`, `FIRE` or a plain tic count. Set `WODOOM_COLS=320` to render in hi-res, or `WODOOM_PRESET=dos` (or `hi`, `fast`) to use a preset.
 
@@ -115,10 +120,12 @@ CI runs both tests on every push and pull request (`.github/workflows/tests.yml`
 | `AddOns/wodoom/game.lua` | Weapons, monsters, skills, doors, lifts, lights and triggers, combat, player movement and mouse turning, the 35 Hz tic loop. |
 | `AddOns/wodoom/render.lua` | The window, texture pools, walls, floors and ceilings, sprites, view size and border, weapon, status bar, palette flash. |
 | `AddOns/wodoom/ui.lua` | Title, menus (options and sound sliders included), intermission, status face, HU font. |
-| `AddOns/wodoom/wodoom.lua` | The frame loop, keyboard and mouse input, `/wodoom`, applying saved settings, and the hooks the offline tests use. |
+| `AddOns/wodoom/wodoom.lua` | The frame loop, keyboard and mouse input, `/wodoom`, applying saved settings, setting up the minimap button, and the hooks the offline tests use. |
 | `AddOns/wodoom/data_level.lua`, `data_assets.lua` | Generated level and asset tables. |
 | `AddOns/wodoom/tex/`, `flat/`, `spr/` | Generated wall textures, floor and ceiling flats, and sprites (`.tga`). |
 | `AddOns/wodoom/snd/`, `music/` | Generated sound effects (with volume and side variants) and music (`.ogg`). |
+| `AddOns/wodoom/minimap.lua` | The minimap button and its checkbox in Options, AddOns (the client's Settings API). Crosstalk and Flight Deck carry the same code. |
+| `AddOns/wodoom/media/` | `icon.tga` for the AddOns list and `minimap.tga` for the minimap button, drawn by `tools/make_icon.py` from the CurseForge avatar `tools/samus-helmet.svg`. |
 | `tools/` | Converter, offline harness and tests. Its `work/` folder (the WAD, soundfont and FluidSynth, about 48 MB) is git-ignored. |
 | `tools/golden/` | The render test's reference frames. |
 
@@ -134,4 +141,4 @@ The generated assets (`tex/`, `flat/`, `spr/`, `snd/`, `music/`, `data_*.lua`) m
 
 ## Credits and licensing
 
-Doom is a trademark of id Software. The art, sounds, music and level data come from the shareware `doom1.wad`. Check its terms before redistributing the converted assets. The music is rendered with the GeneralUser GS soundfont by S. Christian Collins (see its license) and FluidSynth, which are only needed to regenerate it. The Lua code, converter and tools are original work.
+The Lua code, converter and tools are original work, MIT (see [LICENSE](LICENSE)). Doom's assets, the soundfont and the icon are credited in [CREDITS.md](CREDITS.md).

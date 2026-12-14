@@ -1075,6 +1075,46 @@ def test_barrels_explode_and_chain():
         assert other["exploding"] or other["gone"], "explosion did not chain to a nearby barrel"
 
 
+def test_addon_list_icon():
+    """The toc's IconTexture names media/icon, a 64x64 32-bit TGA (the CurseForge avatar)."""
+    addon = Path(__file__).resolve().parent.parent / "AddOns" / "wodoom"
+    toc = (addon / "wodoom.toc").read_text().splitlines()
+    icons = [line.split(":", 1)[1].strip() for line in toc if line.startswith("## IconTexture:")]
+    assert icons == ["Interface\\AddOns\\wodoom\\media\\icon"], icons
+    header = (addon / "media" / "icon.tga").read_bytes()[:18]
+    width, height, bpp = header[12] | header[13] << 8, header[14] | header[15] << 8, header[16]
+    assert (width, height, bpp) == (64, 64, 32), (width, height, bpp)
+    assert (addon / "media" / "minimap.tga").exists(), "the minimap button's icon"
+
+
+def test_minimap_button():
+    """Options, AddOns, WoDoom has a "Show minimap button" box that starts off; ticking it shows the
+    button, left-click opens and closes the game, right-click opens the options, and it is saved."""
+    lua, ns = new_game()
+    settings = lua.eval("__settings")
+    assert settings["categories"][1]["name"] == "WoDoom"
+    box = settings["checkboxes"][1]
+    assert box["name"] == "Show minimap button" and box["default"] is False
+    assert box.GetValue(box) is False
+    assert ns["MinimapButton"]["Frame"]() is None, "no button until the box is ticked"
+    box.SetValue(box, True)
+    button = ns["MinimapButton"]["Frame"]()
+    assert button["shown"] and lua.eval("WoDoomDB.minimap.show")
+    assert abs(button["x"] - math.cos(math.radians(250)) * 75) < 0.01, button["x"]
+    assert abs(button["y"] - math.sin(math.radians(250)) * 75) < 0.01, button["y"]
+    view = ns["R"]["view"]
+    shown = view.IsShown(view)
+    button["scripts"]["OnClick"](button, "LeftButton")
+    assert view.IsShown(view) == (not shown), "left-click toggles the game window"
+    button["scripts"]["OnClick"](button, "RightButton")
+    assert settings["opened"] == "WoDoom"
+    box.SetValue(box, False)
+    assert not button["shown"]
+    lua, ns = new_game(saved="WoDoomDB = { minimap = { show = true, angle = 90 } }")
+    button = ns["MinimapButton"]["Frame"]()
+    assert button["shown"] and abs(button["y"] - 75) < 0.01, "restored at login"
+
+
 if __name__ == "__main__":
     test_zombie_kill_and_door()
     test_imp_reaction_and_fireball()
@@ -1096,4 +1136,6 @@ if __name__ == "__main__":
     test_masked_fence()
     test_saved_settings_and_options_sliders()
     test_mouse_turning()
-    print("OK: light model, sounds, palette flashes, HU font, death and pause, combat, drops, damage and weapon switching, barrels, menus and skills, tic doors, W1/WR floor triggers, lifts, sector lights, pickups, secrets, exit stats, movement, monster blocking, saved settings, option sliders and mouse turning")
+    test_addon_list_icon()
+    test_minimap_button()
+    print("OK: light model, sounds, palette flashes, HU font, death and pause, combat, drops, damage and weapon switching, barrels, menus and skills, tic doors, W1/WR floor triggers, lifts, sector lights, pickups, secrets, exit stats, movement, monster blocking, saved settings, option sliders, mouse turning, the AddOns list icon and the minimap button")
