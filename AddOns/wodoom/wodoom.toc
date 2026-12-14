@@ -2,6 +2,7 @@
 ## Title: WoDoom
 ## Notes: DOOM E1M1 with real WAD textures and sprites, drawn as textured column strips. Type /wodoom.
 ## Version: @project-version@
+## IconTexture: Interface\AddOns\wodoom\media\icon
 ## X-Curse-Project-ID: 1730713
 ## SavedVariables: WoDoomDB
 
@@ -12,3 +13,4 @@ game.lua
 render.lua
 ui.lua
 wodoom.lua
+minimap.lua

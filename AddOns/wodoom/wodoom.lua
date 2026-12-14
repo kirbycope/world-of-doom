@@ -141,4 +141,15 @@ events:SetScript("OnEvent", function(self, _, name)
     if name ~= ADDON then return end
     self:UnregisterEvent("ADDON_LOADED")
     ns.applySettings()
+    if type(WoDoomDB) ~= "table" then WoDoomDB = {} end
+    if type(WoDoomDB.minimap) ~= "table" then WoDoomDB.minimap = { show = false, angle = 250 } end
+    ns.MinimapButton.Setup({
+        title = "WoDoom",
+        variable = "WODOOM_MINIMAP_BUTTON",
+        frame = "WoDoomMinimapButton",
+        icon = "Interface\\AddOns\\" .. ADDON .. "\\media\\minimap",
+        saved = function() return WoDoomDB.minimap end,
+        onClick = function() view:SetShown(not view:IsShown()) end,
+        leftClick = "open or close the game",
+    })
 end)
