@@ -2,7 +2,7 @@
 -- hidden and appears once the box is ticked. Left-click runs the addon's own action, right-click
 -- opens the options page and dragging moves the button round the edge of the map.
 --
--- Crosstalk, Flight Deck and WoDoom carry the same code; only the table given to Setup differs:
+-- ReverseKek, Flight Deck, WoDoom and IWIN carry the same code; only the table given to Setup differs:
 --   title     the options page's name and the tooltip's first line
 --   variable  a unique ID for the checkbox's setting
 --   frame     the button's global name
